@@ -1,6 +1,6 @@
 const axios = require("axios");
 
-const BINANCE_BASE_URL = "https://api.binance.com/api/v3";
+const BINANCE_BASE_URL = "https://data-api.binance.vision/api/v3";
 
 async function get24HourTicker(symbol) {
     const response = await axios.get(
