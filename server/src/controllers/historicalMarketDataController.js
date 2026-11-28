@@ -17,14 +17,8 @@ async function getHistoricalMarketData(req, res) {
       success: true,
       data: historicalData,
     });
-  } catch (error) {
-    console.error(
-      "Historical market data request failed:",
-      error.message.replace(
-        process.env.ALPHA_VANTAGE_API_KEY || "__NO_API_KEY__",
-        "[REDACTED]",
-      ),
-    );
+    } catch (error) {
+    console.error("Historical market data request failed.");
 
     res.status(500).json({
       success: false,
