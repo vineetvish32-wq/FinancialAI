@@ -1,3 +1,4 @@
+
 const {
     getCommodityHistoricalData,
     getCommoditySpotData,
@@ -5,6 +6,7 @@ const {
 
 const {
     saveCommodityHistoricalData,
+    getLatestCommodityHistoricalData,
 } = require("../services/commodityHistoricalService");
 
 const {
@@ -12,9 +14,6 @@ const {
     getLatestCommoditySpotData,
 } = require("../services/commoditySpotService");
 
-const {
-    getLatestCommodityHistoricalData,
-} = require("../services/commodityHistoricalService");
 
 const getCommodityHistorical = async (req, res) => {
     try {
@@ -33,20 +32,24 @@ const getCommodityHistorical = async (req, res) => {
 
         const storageResult = await saveCommodityHistoricalData(data);
 
-        res.status(200).json({
+        return res.status(200).json({
             success: true,
             data,
             storage: storageResult,
             source: "Alpha Vantage",
             cached: false,
         });
+
     } catch (error) {
-        res.status(500).json({
+        console.error("Historical commodity request failed.");
+
+        return res.status(500).json({
             success: false,
-            message: error.message,
+            message: "Failed to fetch commodity historical data. Please try again later.",
         });
     }
 };
+
 
 const getCommoditySpot = async (req, res) => {
     try {
@@ -63,32 +66,33 @@ const getCommoditySpot = async (req, res) => {
 
             source = "Alpha Vantage";
             cached = false;
+
         } catch (providerError) {
-            console.warn(
-                `Commodity provider failed for ${symbol}:`,
-                providerError.message
-            );
+            console.warn(`Commodity provider unavailable for ${symbol}.`);
 
             data = await getLatestCommoditySpotData(symbol);
 
             if (!data) {
-                throw providerError;
+                throw new Error("Commodity spot data unavailable.");
             }
 
             source = "MongoDB cache";
             cached = true;
         }
 
-        res.status(200).json({
+        return res.status(200).json({
             success: true,
             data,
             source,
             cached,
         });
+
     } catch (error) {
-        res.status(500).json({
+        console.error("Commodity spot request failed.");
+
+        return res.status(500).json({
             success: false,
-            message: error.message,
+            message: "Unable to retrieve commodity spot data. Please try again later.",
         });
     }
 };
@@ -128,8 +132,9 @@ const getLatestCommodityHistorical = async (req, res) => {
             source: "MongoDB",
             cached: true,
         });
+
     } catch (error) {
-        console.error("Latest commodity data error:", error.message);
+        console.error("Latest commodity historical data request failed.");
 
         return res.status(500).json({
             success: false,
@@ -137,6 +142,7 @@ const getLatestCommodityHistorical = async (req, res) => {
         });
     }
 };
+
 
 module.exports = {
     getCommodityHistorical,
