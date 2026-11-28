@@ -17,29 +17,50 @@ async function fetchAndSaveHistoricalMarketData(
     limit = 100
 ) {
     const normalizedSymbol = symbol.toUpperCase();
+// 1. Route commodities to Alpha Vantage.
+if (COMMODITY_SYMBOLS.includes(normalizedSymbol)) {
+    let providerFailed = false;
 
-    // 1. Route commodities to Alpha Vantage.
-    if (COMMODITY_SYMBOLS.includes(normalizedSymbol)) {
+    try {
         const commodityData = await getCommodityHistoricalData(
             normalizedSymbol,
             interval
         );
 
-        // 2. Save using the existing commodity service.
+        // 2. Save fresh provider data to MongoDB.
         await saveCommodityHistoricalData(commodityData);
 
-        // 3. Retrieve the latest stored commodity observations.
-        const savedData = await HistoricalMarketData.find({
-            symbol: normalizedSymbol,
-            assetType: "Commodity",
-            interval,
-        })
-            .sort({ timestamp: -1 })
-            .limit(Number(limit));
+    } catch (error) {
+        providerFailed = true;
 
-        // Return records in chronological order.
+        console.warn(
+            "Commodity provider unavailable. Trying MongoDB cached data."
+        );
+    }
+
+    // 3. Retrieve historical records from MongoDB.
+    const savedData = await HistoricalMarketData.find({
+        symbol: normalizedSymbol,
+        assetType: "Commodity",
+        interval,
+    })
+        .sort({ timestamp: -1 })
+        .limit(Number(limit));
+
+    // 4. Use cached data if the provider failed.
+    if (savedData.length > 0) {
         return savedData.reverse();
     }
+
+    // 5. If neither provider nor cache has data, report failure.
+    if (providerFailed) {
+        throw new Error(
+            "Commodity historical data unavailable from provider and MongoDB cache."
+        );
+    }
+
+    return [];
+}
 
     // 4. Route crypto assets to Binance.
     const klines = await binanceProvider.getKlines(
